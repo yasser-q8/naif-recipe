@@ -259,6 +259,60 @@
             .recipe-ingredient-row:nth-child(odd) { background:#eaf6fb !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
             .recipe-ingredient-row:nth-child(even) { background:#fff !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
         }
+
+        /* ترتيب رأس بطاقة الوجبة: الاسم أولاً، وجميع الإجراءات في صف مستقل أسفله دائماً */
+        .recipe-card-header { align-items:stretch; }
+        .recipe-card-topline { width:100%; }
+        .recipe-card-actions { width:100%; justify-content:flex-start; }
+        .recipe-card-actions button { white-space:nowrap; }
+
+        /* رأس أحمر أطول على الهاتف، مع تثبيت الاسم والشعار والأدوات عند أسفل الشريط */
+        @media (max-width: 767px) {
+            body > header .main-header-inner {
+                height:auto !important;
+                min-height:126px;
+                padding-top:9px;
+                padding-bottom:8px;
+                display:flex;
+                flex-direction:column;
+                align-items:stretch;
+                justify-content:flex-end;
+                gap:9px;
+            }
+            body > header .header-brand {
+                width:100%;
+                justify-content:flex-end;
+                align-items:flex-end;
+                gap:8px;
+                min-height:42px;
+            }
+            body > header .header-brand > div { align-self:flex-end; }
+            body > header .header-actions {
+                width:100%;
+                display:flex;
+                flex-wrap:wrap;
+                justify-content:flex-start;
+                align-items:flex-end;
+                gap:6px;
+                margin-top:auto;
+            }
+            body > header .header-actions > * {
+                min-height:34px;
+                align-self:flex-end;
+            }
+            body > header .header-actions button,
+            body > header .header-actions label {
+                padding:6px 9px !important;
+                border-radius:10px;
+            }
+            body > header .header-brand img { width:38px !important; height:38px !important; }
+            body > header .header-brand h1 { font-size:15px !important; line-height:1.35 !important; }
+            body > header .header-brand p { font-size:10px !important; }
+            .recipe-card-header { padding:10px !important; }
+            .recipe-card-topline { align-items:center; }
+            .recipe-card-actions { justify-content:flex-start; gap:6px; }
+            .recipe-card-actions button { padding:7px 9px !important; font-size:11px !important; }
+        }
     </style>
 </head>
 <body class="bg-red-50 text-slate-800 antialiased min-h-screen flex flex-col selection:bg-red-200">
@@ -295,8 +349,8 @@
     <!-- الهيدر الرئيسي -->
     <header class="bg-naifRed-900 text-white shadow-xl sticky top-0 z-40 border-b-4 border-naifPink-500">
         <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16 sm:h-20">
-                <div class="flex items-center gap-2 sm:gap-4">
+            <div class="flex items-center justify-between h-16 sm:h-20 main-header-inner">
+                <div class="flex items-center gap-2 sm:gap-4 header-brand">
                     <button onclick="toggleMobileSidebar()" class="md:hidden text-white p-2 rounded-lg hover:bg-naifRed-800 text-xl flex items-center justify-center">
                         <i class="fa-solid fa-bars"></i>
                     </button>
@@ -307,7 +361,7 @@
                     <img src="https://i.postimg.cc/NM2zJWZD/NAIF-LOGO.jpg" onError="this.onerror=null;this.src='https://via.placeholder.com/50?text=NAIF';" alt="شركة نايف للأغذية" class="w-10 h-10 sm:w-14 sm:h-14 rounded-full border-2 border-white object-cover shadow-md">
                 </div>
 
-                <div class="flex items-center gap-1.5 sm:gap-3">
+                <div class="flex items-center gap-1.5 sm:gap-3 header-actions">
                     <div class="bg-naifRed-950/60 px-2.5 py-1.5 rounded-xl border border-red-700/50 flex items-center gap-1.5 text-[11px] sm:text-xs">
                         <i class="fa-solid fa-user-gear text-red-300"></i>
                         <span class="hidden sm:inline">المستخدم:</span> <strong id="currentUserDisplay" class="text-white">--</strong>
@@ -750,6 +804,22 @@
                     <button onclick="saveItemPriceChange()" class="px-6 py-3 rounded-xl text-sm font-black bg-naifRed-900 hover:bg-naifRed-800 text-white shadow-md"><i class="fa-solid fa-floppy-disk ml-1"></i> حفظ الصنف والأسعار</button>
                 </div>
             </footer>
+        </div>
+    </div>
+
+    <!-- نافذة عرض مكونات الوجبة من صفحات الاعتماد والمخفي والملغي -->
+    <div id="mealIngredientsModal" class="fixed inset-0 z-[90] hidden bg-slate-950/65 backdrop-blur-sm p-2 sm:p-5 flex items-center justify-center" onclick="if(event.target===this) closeModal('mealIngredientsModal')">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92dvh] flex flex-col overflow-hidden border border-slate-200">
+            <div class="bg-naifRed-900 text-white px-4 py-3 flex items-center justify-between gap-3 shrink-0">
+                <div class="min-w-0">
+                    <h3 id="mealIngredientsModalTitle" class="font-black text-sm sm:text-base truncate">مكونات الوجبة</h3>
+                    <p id="mealIngredientsModalMeta" class="text-[11px] text-red-100 mt-1"></p>
+                </div>
+                <button type="button" onclick="closeModal('mealIngredientsModal')" class="bg-white/15 hover:bg-white/25 rounded-lg px-3 py-2 text-sm font-bold shrink-0" aria-label="إغلاق">
+                    <i class="fa-solid fa-xmark"></i> إغلاق
+                </button>
+            </div>
+            <div id="mealIngredientsModalBody" class="p-3 sm:p-4 overflow-auto flex-1 min-h-0" style="-webkit-overflow-scrolling:touch"></div>
         </div>
     </div>
 
@@ -1409,6 +1479,7 @@
         window.onUnitChanged = onUnitChanged;
         window.editMealNameDirect = editMealNameDirect;
         window.requestCancelMeal = requestCancelMeal;
+        window.showMealIngredientsModal = showMealIngredientsModal;
         window.hideMealTemporarily = hideMealTemporarily;
         window.restoreHiddenMeal = restoreHiddenMeal;
         window.permanentlyCancelHiddenMeal = permanentlyCancelHiddenMeal;
@@ -1926,33 +1997,30 @@
                 return `
                 <div class="bg-white rounded-2xl border-2 border-red-200 shadow-md overflow-hidden flex flex-col recipe-card-box">
                     
-                    <div class="bg-naifRed-900 text-white p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
-                        <div class="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
-                            <img src="https://i.postimg.cc/NM2zJWZD/NAIF-LOGO.jpg" onError="this.onerror=null;this.src='https://via.placeholder.com/40?text=NAIF';" class="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-white object-cover">
-                            <div class="min-w-0">
-                                <h3 class="font-extrabold text-lg sm:text-xl text-white flex flex-wrap items-center gap-2">
-                                    <span>${meal.name || 'وجبة بدون اسم'}</span>
-                                    ${canEditAll ? `
-                                    <button onclick="editMealNameDirect('${String(meal.name || '').replace(/'/g, '&#39;')}', ${realMealIndex})" class="text-xs bg-naifRed-800 hover:bg-naifRed-950 px-2.5 py-1 rounded-lg text-red-100 no-print active:scale-95">
-                                        <i class="fa-solid fa-pen"></i> <span>تعديل الاسم</span>
-                                    </button>` : ''}
-                                </h3>
+                    <div class="bg-naifRed-900 text-white p-3.5 sm:p-4 flex flex-col gap-3 recipe-card-header">
+                        <div class="recipe-card-topline flex items-start justify-between gap-3">
+                            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                                <img src="https://i.postimg.cc/NM2zJWZD/NAIF-LOGO.jpg" onError="this.onerror=null;this.src='https://via.placeholder.com/40?text=NAIF';" class="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-white object-cover shrink-0" alt="شعار نايف">
+                                <div class="min-w-0">
+                                    <h3 class="font-extrabold text-lg sm:text-xl text-white break-words">${escapeAuditHtml(meal.name || 'وجبة بدون اسم')}</h3>
+                                </div>
                             </div>
-                            <div class="flex flex-wrap items-center gap-1.5 no-print">
-                                ${canEditAll ? `
-                                    <button onclick="openRecipeEditModal(${realMealIndex})" class="bg-white text-naifRed-900 hover:bg-red-100 text-xs font-bold px-2.5 py-2 rounded-lg flex items-center gap-1 shadow active:scale-95"><i class="fa-solid fa-pen-to-square"></i> تعديل</button>
-                                ` : `
-                                    <button onclick="openUserMealEditModal(${realMealIndex})" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-2.5 py-2 rounded-lg flex items-center gap-1 shadow active:scale-95"><i class="fa-solid fa-pen-to-square"></i> طلب تعديل</button>
-                                `}
-                                <button onclick="openDuplicateRecipeModal(${realMealIndex})" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-2.5 py-2 rounded-lg flex items-center gap-1 shadow active:scale-95"><i class="fa-solid fa-copy"></i> تكرار</button>
-                                <button onclick="requestCancelMeal(${realMealIndex})" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-2.5 py-2 rounded-lg flex items-center gap-1 shadow active:scale-95"><i class="fa-solid fa-ban"></i> إلغاء</button>
-                                <button onclick="hideMealTemporarily(${realMealIndex})" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-2.5 py-2 rounded-lg flex items-center gap-1 shadow active:scale-95"><i class="fa-solid fa-eye-slash"></i> إخفاء مؤقت</button>
-                                <button onclick="exportSingleRecipePDF(${realMealIndex})" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-2.5 py-2 rounded-lg flex items-center gap-1 shadow active:scale-95"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                            <div class="bg-naifRed-950/80 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl border border-red-600/50 text-left shrink-0">
+                                <span class="text-[10px] sm:text-xs text-red-200 block font-bold">سعر البيع</span>
+                                <span class="text-xl sm:text-2xl font-black font-mono text-white">${formatPrice(sp, 3)}</span>
                             </div>
                         </div>
-                        <div class="bg-naifRed-950/80 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl border border-red-600/50 text-left">
-                            <span class="text-[10px] sm:text-xs text-red-200 block font-bold">سعر البيع</span>
-                            <span class="text-xl sm:text-2xl font-black font-mono text-white">${formatPrice(sp, 3)}</span>
+                        <div class="recipe-card-actions flex flex-wrap items-center gap-1.5 no-print">
+                            ${canEditAll ? `
+                                <button onclick="editMealNameDirect('${String(meal.name || '').replace(/'/g, '&#39;')}', ${realMealIndex})" class="text-xs bg-naifRed-800 hover:bg-naifRed-950 px-2.5 py-2 rounded-lg text-red-100 font-bold shadow active:scale-95"><i class="fa-solid fa-pen"></i> تعديل الاسم</button>
+                                <button onclick="openRecipeEditModal(${realMealIndex})" class="bg-white text-naifRed-900 hover:bg-red-100 text-xs font-bold px-2.5 py-2 rounded-lg flex items-center gap-1 shadow active:scale-95"><i class="fa-solid fa-pen-to-square"></i> تعديل</button>
+                            ` : `
+                                <button onclick="openUserMealEditModal(${realMealIndex})" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-2.5 py-2 rounded-lg flex items-center gap-1 shadow active:scale-95"><i class="fa-solid fa-pen-to-square"></i> طلب تعديل</button>
+                            `}
+                            <button onclick="openDuplicateRecipeModal(${realMealIndex})" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-2.5 py-2 rounded-lg flex items-center gap-1 shadow active:scale-95"><i class="fa-solid fa-copy"></i> تكرار</button>
+                            <button onclick="requestCancelMeal(${realMealIndex})" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-2.5 py-2 rounded-lg flex items-center gap-1 shadow active:scale-95"><i class="fa-solid fa-ban"></i> إلغاء</button>
+                            <button onclick="hideMealTemporarily(${realMealIndex})" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-2.5 py-2 rounded-lg flex items-center gap-1 shadow active:scale-95"><i class="fa-solid fa-eye-slash"></i> إخفاء مؤقت</button>
+                            <button onclick="exportSingleRecipePDF(${realMealIndex})" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-2.5 py-2 rounded-lg flex items-center gap-1 shadow active:scale-95"><i class="fa-solid fa-file-pdf"></i> PDF</button>
                         </div>
                     </div>
 
@@ -2568,6 +2636,58 @@
             closeModal('recipeEditModal');
         }
 
+        function showMealIngredientsModal(collection, index) {
+            const allowedCollections = ['pendingMeals', 'hiddenMeals', 'cancelledMeals'];
+            if (!allowedCollections.includes(collection)) return;
+            const meal = Array.isArray(db?.[collection]) ? db[collection][Number(index)] : null;
+            if (!meal) {
+                alert('تعذر العثور على الوجبة. حدّث القائمة وحاول مرة أخرى.');
+                return;
+            }
+            const modal = document.getElementById('mealIngredientsModal');
+            const title = document.getElementById('mealIngredientsModalTitle');
+            const meta = document.getElementById('mealIngredientsModalMeta');
+            const body = document.getElementById('mealIngredientsModalBody');
+            if (!modal || !title || !meta || !body) return;
+
+            const labels = { pendingMeals: 'وجبة قيد الاعتماد', hiddenMeals: 'وجبة مخفية مؤقتاً', cancelledMeals: 'وجبة ملغية' };
+            title.textContent = `مكونات الوجبة: ${meal.name || 'وجبة بدون اسم'}`;
+            meta.textContent = `${labels[collection]} | عدد المكونات: ${(meal.ingredients || []).length}`;
+            const hidePrices = currentUser === 'مستخدم';
+            const ingredients = Array.isArray(meal.ingredients) ? meal.ingredients : [];
+            if (!ingredients.length) {
+                body.innerHTML = '<div class="p-8 text-center text-slate-500 font-bold bg-slate-50 rounded-xl">لا توجد مكونات مسجلة لهذه الوجبة.</div>';
+            } else {
+                const rows = ingredients.map((ing, i) => {
+                    const qty = Number(ing.qty || 0);
+                    const price = Number(ing.price || 0);
+                    const lineTotal = qty * price;
+                    return `<tr class="${i % 2 ? 'bg-white' : 'bg-sky-50'} border-b border-slate-100">
+                        <td class="p-2 font-bold">${escapeAuditHtml(ing.item || '')}</td>
+                        <td class="p-2 text-center">${escapeAuditHtml(ing.location || 'ALL')}</td>
+                        <td class="p-2 text-center">${escapeAuditHtml(ing.unit || '')}</td>
+                        <td class="p-2 text-center font-mono">${formatQty(qty)}</td>
+                        <td class="p-2 text-center font-mono">${hidePrices ? '***' : (price === 0 ? '0.00000' : formatPrice(price, 5))}</td>
+                        <td class="p-2 text-center font-mono font-bold text-naifRed-900">${hidePrices ? '***' : (lineTotal === 0 ? '0.000' : formatPrice(lineTotal, 3))}</td>
+                    </tr>`;
+                }).join('');
+                body.innerHTML = `<div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span class="font-bold text-slate-600">سعر البيع: <strong class="text-emerald-700 font-mono">${hidePrices ? '***' : formatPrice(meal.sellingPrice, 3)}</strong></span>
+                        <span class="font-bold text-slate-600">${ingredients.length} مكون</span>
+                    </div>
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full min-w-[560px] text-right text-xs border-collapse">
+                            <thead class="bg-naifRed-900 text-white"><tr>
+                                <th class="p-2">الصنف</th><th class="p-2 text-center">المكان</th><th class="p-2 text-center">الوحدة</th>
+                                <th class="p-2 text-center">الكمية</th><th class="p-2 text-center">السعر</th><th class="p-2 text-center">القيمة</th>
+                            </tr></thead><tbody>${rows}</tbody>
+                        </table>
+                    </div>`;
+            }
+            modal.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+        }
+
         function renderPendingMeals() {
             const container = document.getElementById('pendingContainer');
             if (!container) return;
@@ -2614,25 +2734,26 @@
                 const summary = meal.changeSummary || (isUpdateRequest && meal.previousVersion ? describeMealChanges(meal.previousVersion, meal) : 'طلب جديد مقدم من المستخدم');
                 return `
                 <div class="${isUpdateRequest ? 'pending-user-update' : 'pending-user-new'} p-4 rounded-2xl border-2 shadow-md space-y-3">
-                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-amber-100 pb-3">
-                        <div>
-                            <h3 class="font-black text-base sm:text-lg text-naifRed-900 flex items-center gap-2">
-                                <span>${meal.name}</span>
+                    <div class="flex flex-col items-stretch gap-3 border-b border-amber-100 pb-3">
+                        <div class="min-w-0">
+                            <h3 class="font-black text-base sm:text-lg text-naifRed-900 flex flex-wrap items-center gap-2">
+                                <span>${escapeAuditHtml(meal.name || 'وجبة بدون اسم')}</span>
                                 <span class="text-[10px] ${isUpdateRequest ? 'bg-amber-200 text-amber-950' : 'bg-blue-100 text-blue-900'} px-2.5 py-0.5 rounded-full font-bold">${isUpdateRequest ? 'تعديل مطلوب — يحتاج مراجعة' : 'وجبة جديدة — تحتاج اعتماد'}</span>
                             </h3>
                             <p class="text-xs text-slate-500 mt-1">أُضيف بواسطة: <strong class="text-amber-800">${escapeAuditHtml(meal.createdBy || 'غير محدد')}</strong> | سعر البيع: <strong class="text-emerald-700 font-mono text-sm">${formatPrice(meal.sellingPrice, 3)}</strong> ${hidePrices ? '' : `| التكلفة التقديرية: <strong class="text-rose-700 font-mono text-sm">${formatPrice(mainCost, 3)}</strong>`}</p>
                         </div>
-                        <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                        <div class="flex flex-wrap items-center gap-2 w-full">
+                            <button onclick="showMealIngredientsModal('pendingMeals', ${idx})" class="bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold px-3 py-2 rounded-xl shadow active:scale-95 flex items-center gap-1">
+                                <i class="fa-solid fa-list-ul"></i> عرض المكونات
+                            </button>
                             ${currentUser === 'Yasser' || currentUser === 'الادارة' ? `
                                 <button onclick="approvePendingMeal(${idx})" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl shadow active:scale-95 flex items-center gap-1">
                                     <i class="fa-solid fa-check"></i> اعتماد الوجبة
                                 </button>
-                            ` : '<span class="text-xs font-bold text-amber-600 bg-amber-50 px-3 py-1 rounded-lg">قيد الانتظار</span>'}
-                            ${currentUser === 'Yasser' || currentUser === 'الادارة' ? `
                                 <button onclick="rejectPendingMeal(${idx})" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3 py-2 rounded-xl shadow active:scale-95 flex items-center gap-1">
                                     <i class="fa-solid fa-xmark"></i> رفض وحذف
                                 </button>
-                            ` : ''}
+                            ` : '<span class="text-xs font-bold text-amber-600 bg-amber-50 px-3 py-1 rounded-lg">قيد الانتظار</span>'}
                         </div>
                     </div>
 
@@ -2824,13 +2945,14 @@
             container.innerHTML = hiddenMeals.map((meal, idx) => {
                 const hiddenDate = meal.hiddenAt ? new Date(meal.hiddenAt).toLocaleString('en-GB') : 'غير محدد';
                 return `
-                    <div class="bg-white p-4 rounded-2xl border-2 border-amber-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div class="bg-white p-4 rounded-2xl border-2 border-amber-200 shadow-sm flex flex-col gap-3">
                         <div class="min-w-0">
                             <h3 class="font-black text-base text-amber-900">${escapeAuditHtml(meal.name || 'وجبة بدون اسم')}</h3>
                             <p class="text-xs text-slate-500 mt-1">أُخفيت بواسطة: <strong>${escapeAuditHtml(meal.hiddenBy || 'غير محدد')}</strong> | التاريخ: ${escapeAuditHtml(hiddenDate)}</p>
                             <p class="text-xs text-slate-500 mt-1">عدد المكونات: ${(meal.ingredients || []).length} | سعر البيع: <strong class="font-mono">${formatPrice(meal.sellingPrice, 3)}</strong></p>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+                        <div class="flex flex-wrap items-center gap-2 w-full">
+                            <button onclick="showMealIngredientsModal('hiddenMeals', ${idx})" class="bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold px-3 py-2 rounded-xl shadow active:scale-95"><i class="fa-solid fa-list-ul"></i> عرض المكونات</button>
                             ${canManage ? `
                                 <button onclick="restoreHiddenMeal(${idx})" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-xl shadow active:scale-95"><i class="fa-solid fa-rotate-left"></i> استعادة للرئيسية</button>
                                 <button onclick="permanentlyCancelHiddenMeal(${idx})" class="bg-rose-800 hover:bg-rose-900 text-white text-xs font-bold px-3 py-2 rounded-xl shadow active:scale-95"><i class="fa-solid fa-trash-can"></i> إلغاء نهائي</button>
@@ -2879,26 +3001,22 @@
         function renderCancelledMeals() {
             const container = document.getElementById('cancelledContainer');
             if (!container) return;
-
             if (!db.cancelledMeals || db.cancelledMeals.length === 0) {
                 container.innerHTML = `<div class="p-8 text-center text-slate-400 bg-white rounded-2xl border font-bold">لا توجد وجبات ملغية</div>`;
                 return;
             }
-
             container.innerHTML = db.cancelledMeals.map((meal, idx) => `
-                <div class="bg-white p-4 rounded-2xl border-2 border-rose-300 shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                    <div>
-                        <h3 class="font-black text-base text-rose-800">${meal.name}</h3>
-                        <p class="text-xs text-slate-500">تم الإلغاء بواسطة: <strong class="text-rose-700">${meal.cancelledBy}</strong> في ${meal.cancelDate}</p>
+                <div class="bg-white p-4 rounded-2xl border-2 border-rose-300 shadow-md flex flex-col gap-3">
+                    <div class="min-w-0">
+                        <h3 class="font-black text-base text-rose-800">${escapeAuditHtml(meal.name || 'وجبة بدون اسم')}</h3>
+                        <p class="text-xs text-slate-500 mt-1">تم الإلغاء بواسطة: <strong class="text-rose-700">${escapeAuditHtml(meal.cancelledBy || 'غير محدد')}</strong> في ${escapeAuditHtml(meal.cancelDate || '')}</p>
+                        <p class="text-xs text-slate-500 mt-1">عدد المكونات: ${(meal.ingredients || []).length}</p>
                     </div>
-                    <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                    <div class="flex flex-wrap items-center gap-2 w-full">
+                        <button onclick="showMealIngredientsModal('cancelledMeals', ${idx})" class="bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold px-3 py-2 rounded-xl shadow active:scale-95"><i class="fa-solid fa-list-ul"></i> عرض المكونات</button>
                         ${currentUser === 'Yasser' || currentUser === 'الادارة' ? `
-                            <button onclick="restoreCancelledMeal(${idx})" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-xl shadow active:scale-95">
-                                <i class="fa-solid fa-rotate-left"></i> استعادة
-                            </button>
-                            <button onclick="permanentDeleteCancelledMeal(${idx})" class="bg-rose-900 hover:bg-black text-white text-xs font-bold px-3 py-2 rounded-xl shadow active:scale-95">
-                                <i class="fa-solid fa-trash"></i> حذف نهائي
-                            </button>
+                            <button onclick="restoreCancelledMeal(${idx})" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-xl shadow active:scale-95"><i class="fa-solid fa-rotate-left"></i> استعادة</button>
+                            <button onclick="permanentDeleteCancelledMeal(${idx})" class="bg-rose-900 hover:bg-black text-white text-xs font-bold px-3 py-2 rounded-xl shadow active:scale-95"><i class="fa-solid fa-trash"></i> حذف نهائي</button>
                         ` : '<span class="text-xs font-bold text-rose-600 bg-rose-50 px-3 py-1 rounded-lg">قيد الانتظار</span>'}
                     </div>
                 </div>
@@ -3743,8 +3861,8 @@
         function closeModal(modalId) {
             const modal = document.getElementById(modalId);
             if (modal) modal.classList.add('hidden');
-            if (modalId === 'priceEditModal' || modalId === 'recipeEditModal') {
-                const anotherModalIsOpen = ['priceEditModal', 'recipeEditModal'].some(id => {
+            if (['priceEditModal', 'recipeEditModal', 'mealIngredientsModal'].includes(modalId)) {
+                const anotherModalIsOpen = ['priceEditModal', 'recipeEditModal', 'mealIngredientsModal'].some(id => {
                     const el = document.getElementById(id);
                     return el && !el.classList.contains('hidden');
                 });
