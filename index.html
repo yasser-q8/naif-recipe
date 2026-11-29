@@ -381,6 +381,10 @@
                     <i class="fa-solid fa-ban text-rose-600 text-base w-5"></i>
                     <span>الوجبات الملغية</span> <span id="cancelledBadge" class="bg-rose-100 text-rose-800 text-[10px] px-2 py-0.5 rounded-full mr-auto font-bold">0</span>
                 </button>
+                <button onclick="switchTab('hiddenMeals')" id="nav-hiddenMeals" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-xs text-slate-700 hover:bg-red-50 transition">
+                    <i class="fa-solid fa-eye-slash text-amber-600 text-base w-5"></i>
+                    <span>الوجبات المخفية مؤقتاً</span> <span id="hiddenMealsBadge" class="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded-full mr-auto font-bold">0</span>
+                </button>
                 <button onclick="switchTab('auditlog')" id="nav-auditlog" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-xs text-slate-700 hover:bg-red-50 transition">
                     <i class="fa-solid fa-clock-rotate-left text-naifRed-900 text-base w-5"></i>
                     <span>سجل الحركات الكامل</span>
@@ -398,10 +402,16 @@
             <!-- الشاشة 1: الوصفات -->
             <section id="view-recipes" class="tab-view space-y-4">
                 <div class="sticky-search-holder p-3 rounded-2xl border border-naifRed-900/30 shadow-md flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-                    <div class="flex items-center gap-2 flex-1">
-                        <i class="fa-solid fa-magnifying-glass text-naifRed-900 text-base pr-1"></i>
-                        <input type="text" id="recipeSearchInput" onkeyup="onRecipeSearchInput()" placeholder="ابحث باسم الوجبة بالحرف أو الكلمة..." class="w-full bg-white border border-naifRed-900/40 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-naifRed-900 outline-none shadow-inner">
-                        <span class="text-xs font-black text-naifRed-900 shrink-0 bg-red-100 px-3 py-2 rounded-xl border border-naifRed-900/20">
+                    <div class="flex flex-col sm:flex-row items-stretch gap-2 flex-1 min-w-0">
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                            <i class="fa-solid fa-magnifying-glass text-naifRed-900 text-base pr-1"></i>
+                            <input type="text" id="recipeSearchInput" oninput="onRecipeSearchInput()" placeholder="ابحث باسم الوجبة..." class="w-full min-w-0 bg-white border border-naifRed-900/40 rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-naifRed-900 outline-none shadow-inner">
+                        </div>
+                        <select id="recipeSearchMode" onchange="onRecipeSearchModeChange()" aria-label="نوع البحث" class="bg-white border border-naifRed-900/40 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-naifRed-900 sm:w-48">
+                            <option value="name" selected>البحث باسم الوجبة فقط</option>
+                            <option value="ingredients">البحث داخل المكونات</option>
+                        </select>
+                        <span class="text-xs font-black text-naifRed-900 shrink-0 bg-red-100 px-3 py-2 rounded-xl border border-naifRed-900/20 text-center">
                             العدد: <span id="recipesCountBadge" class="text-naifRed-900 font-mono">0</span>
                         </span>
                     </div>
@@ -448,7 +458,7 @@
                                     <th class="p-3 text-center">اونس</th>
                                     <th class="p-3 text-center">مل لتر</th>
                                     <th class="p-3 text-center">الشد</th>
-                                    <th class="p-3 text-center no-print">تعديل</th>
+                                    <th class="p-3 text-center no-print">الإجراءات</th>
                                 </tr>
                             </thead>
                             <tbody id="pricelistTableBody" class="divide-y divide-slate-100"></tbody>
@@ -531,6 +541,15 @@
                     <h2 class="text-base font-extrabold text-rose-700">الوجبات الملغية</h2>
                 </div>
                 <div id="cancelledContainer" class="space-y-3 sm:space-y-4"></div>
+            </section>
+
+            <!-- شاشة الوجبات المخفية مؤقتاً -->
+            <section id="view-hiddenMeals" class="tab-view hidden space-y-4">
+                <div class="bg-white p-4 rounded-2xl border border-amber-200 shadow-sm">
+                    <h2 class="text-base font-extrabold text-amber-800">الوجبات المخفية مؤقتاً</h2>
+                    <p class="text-xs text-slate-500 mt-1">هذه الوجبات لا تظهر في القائمة الرئيسية أو التقارير. يمكن للإدارة إعادتها أو إلغاؤها نهائياً.</p>
+                </div>
+                <div id="hiddenMealsContainer" class="space-y-3 sm:space-y-4"></div>
             </section>
 
             <!-- الشاشة 6: سجل الحركات -->
@@ -724,7 +743,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, onSnapshot, runTransaction, getDoc, getDocFromServer } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, onSnapshot, runTransaction, getDocFromServer } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyBqHC3lSZgvqYvdYg5TwIPqGVCXNaXbhD8",
@@ -745,7 +764,7 @@
         let syncQueue = Promise.resolve();
         let serverRefreshInProgress = false;
         let firstServerSnapshotHandled = false;
-        const DB_ARRAY_KEYS = ['pricelist','meals','pendingMeals','pendingItems','cancelledMeals','auditLogs'];
+        const DB_ARRAY_KEYS = ['pricelist','meals','pendingMeals','pendingItems','cancelledMeals','hiddenMeals','auditLogs'];
         const CLOUD_BASE_STORAGE_KEY = 'NAIF_FOODS_RECIPES_DB_V2026_MOBILE_CLOUD_BASE';
         const CLOUD_DIRTY_STORAGE_KEY = 'NAIF_FOODS_RECIPES_DB_V2026_MOBILE_CLOUD_DIRTY';
         // حد داخلي أقل من حد Firestore (1 MiB) لتجنب تجاوز حجم المستند بسبب بياناته الوصفية.
@@ -770,22 +789,53 @@
             if (current.length || !chunks.length) chunks.push(current);
             return chunks;
         }
-        async function readCloudDocument(parentSnap) {
-            if (!parentSnap?.exists()) return normalizeCloudData({});
-            const parent = parentSnap.data() || {};
-            if (!parent.__chunked) return normalizeCloudData(parent); // دعم المستندات القديمة عند الترحيل لأول مرة.
-            const data = {};
-            for (const key of DB_ARRAY_KEYS) {
-                const count = Number(parent.chunkCounts?.[key] || 0);
-                const values = [];
-                for (let i = 0; i < count; i++) {
-                    const partSnap = await getDoc(cloudChunkDoc(key, i));
-                    if (!partSnap.exists()) throw new Error(`البيانات السحابية غير مكتملة: الجزء ${key}_${i} غير موجود.`);
-                    values.push(...(Array.isArray(partSnap.data()?.items) ? partSnap.data().items : []));
+        async function readCloudDocument(initialParentSnap) {
+            // تُكتب كل الأجزاء والمستند الرئيسي داخل Transaction واحدة، لكن قراءة الأجزاء
+            // منفردة قد تتداخل مع عملية حفظ أحدث. لذلك نقرأ الإصدار ثم نتحقق من أنه لم يتغير.
+            let parentSnap = initialParentSnap || await getDocFromServer(docRef);
+            for (let attempt = 0; attempt < 5; attempt++) {
+                if (!parentSnap?.exists()) return normalizeCloudData({});
+                const parent = parentSnap.data() || {};
+                if (!parent.__chunked) return normalizeCloudData(parent); // دعم المستندات القديمة.
+
+                const readTasks = [];
+                for (const key of DB_ARRAY_KEYS) {
+                    const count = Number(parent.chunkCounts?.[key] || 0);
+                    readTasks.push((async () => {
+                        const values = [];
+                        let missingPart = null;
+                        for (let i = 0; i < count; i++) {
+                            const partSnap = await getDocFromServer(cloudChunkDoc(key, i));
+                            if (!partSnap.exists()) {
+                                missingPart = `${key}_${i}`;
+                                break;
+                            }
+                            const items = partSnap.data()?.items;
+                            if (!Array.isArray(items)) {
+                                missingPart = `${key}_${i} (محتوى غير صالح)`;
+                                break;
+                            }
+                            values.push(...items);
+                        }
+                        return [key, values, missingPart];
+                    })());
                 }
-                data[key] = values;
+                const pairs = await Promise.all(readTasks);
+                const verifySnap = await getDocFromServer(docRef);
+                if (!verifySnap.exists()) return normalizeCloudData({});
+                const verifyParent = verifySnap.data() || {};
+                const beforeVersion = String(parent.syncRevision ?? parent.updatedAt ?? 'legacy');
+                const afterVersion = String(verifyParent.syncRevision ?? verifyParent.updatedAt ?? 'legacy');
+                if (beforeVersion === afterVersion) {
+                    const missing = pairs.find(pair => pair[2]);
+                    if (missing) throw new Error(`البيانات السحابية غير مكتملة: الجزء ${missing[2]} غير موجود أو غير صالح.`);
+                    const data = Object.fromEntries(pairs.map(([key, values]) => [key, values]));
+                    return normalizeCloudData(data);
+                }
+                // حدث تحديث أثناء القراءة؛ أعد القراءة من الإصدار الأحدث بدلاً من تطبيق خليط قديم/جديد.
+                parentSnap = verifySnap;
             }
-            return normalizeCloudData(data);
+            throw new Error('تغيرت البيانات السحابية أثناء القراءة أكثر من مرة؛ أعد المحاولة بعد لحظات.');
         }
 
         const cloneData = value => JSON.parse(JSON.stringify(value ?? null));
@@ -815,13 +865,23 @@
             return output;
         }
 
+        function stableCloudHash(value) {
+            const raw = typeof value === 'string' ? value : JSON.stringify(value ?? null);
+            let hash = 2166136261;
+            for (let i = 0; i < raw.length; i++) {
+                hash ^= raw.charCodeAt(i);
+                hash = Math.imul(hash, 16777619);
+            }
+            return (hash >>> 0).toString(36);
+        }
         function normalizeCloudData(data = {}) {
             const out = {};
             DB_ARRAY_KEYS.forEach(key => {
+                const seenIds = new Set();
                 out[key] = Array.isArray(data[key]) ? data[key].map((item, i) => {
                     const copy = { ...item };
                     if (copy.id === undefined || copy.id === null || copy.id === '') {
-                        // IDs ثابتة للبيانات القديمة حتى لا يتغير مفتاح العنصر عند اختلاف ترتيب المصفوفة.
+                        // نحافظ على صيغة المعرّفات القديمة حتى تتطابق النسخ الاحتياطية مع السجلات السحابية السابقة.
                         const rawKey = key === 'pricelist' ? copy.item :
                             key === 'pendingItems' ? copy.item :
                             key === 'auditLogs' ? `${copy.date || ''}_${copy.user || ''}_${copy.type || ''}_${copy.details || ''}` :
@@ -829,6 +889,18 @@
                         const slug = String(rawKey || `row_${i}`).trim().toLocaleLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 90);
                         copy.id = `${key}_legacy_${slug || i}`;
                     }
+                    // بعض النسخ السابقة كانت تمنح الوجبات المتطابقة بالاسم نفس المعرّف؛
+                    // نضمن التفرد حتى لا يحوّل Map عدة وجبات إلى سجل واحد أثناء الدمج.
+                    const originalId = String(copy.id);
+                    if (seenIds.has(originalId)) {
+                        const { id: ignoredId, ...fingerprint } = copy;
+                        const duplicateBase = `${originalId}__dup_${stableCloudHash(fingerprint)}`;
+                        let uniqueId = duplicateBase;
+                        let suffix = 2;
+                        while (seenIds.has(uniqueId)) uniqueId = `${duplicateBase}_${suffix++}`;
+                        copy.id = uniqueId;
+                    }
+                    seenIds.add(String(copy.id));
                     return copy;
                 }) : [];
             });
@@ -879,13 +951,10 @@
             DB_ARRAY_KEYS.forEach(key => {
                 const localRows = Array.isArray(local?.[key]) ? local[key] : [];
                 const remoteRows = Array.isArray(remote?.[key]) ? remote[key] : [];
-                // الحماية الأساسية: عدم اعتبار المصفوفة المحلية الفارغة دليلاً على حذف
-                // كل سجلات السحابة؛ فقد يكون الجهاز جديداً أو لم يحمّل بياناته بعد.
-                if (localRows.length === 0 && remoteRows.length > 0) {
-                    merged[key] = remoteRows;
-                } else {
-                    merged[key] = mergeArrayChanges(base?.[key] || [], localRows, remoteRows, key === 'meals' || key === 'pendingMeals');
-                }
+                // إذا كانت القاعدة الأساسية فارغة، فإن mergeArrayChanges يحافظ تلقائياً
+                // على سجلات الخادم. أما إذا كانت القاعدة تحتوي سجلات ثم أصبحت المحلية فارغة،
+                // فهذا حذف مقصود ويجب ألا نعيد السجلات القديمة من الخادم.
+                merged[key] = mergeArrayChanges(base?.[key] || [], localRows, remoteRows, key === 'meals' || key === 'pendingMeals');
             });
             return merged;
         }
@@ -994,6 +1063,7 @@
         }
 
         function setupFirestoreListener() {
+            let snapshotSequence = 0;
             onSnapshot(docRef, { includeMetadataChanges: true }, (docSnap) => {
                 // لا نعامل نسخة الذاكرة المؤقتة على أنها نسخة الخادم؛ ننتظر تأكيد server.
                 if (docSnap.metadata?.fromCache) {
@@ -1001,10 +1071,15 @@
                     return;
                 }
                 if (docSnap.metadata?.hasPendingWrites) return;
+                const currentSequence = ++snapshotSequence;
 
                 if (docSnap.exists()) {
                     const isFirst = !firstServerSnapshotHandled;
-                    readCloudDocument(docSnap).then(data => applyAuthoritativeServerData(data, isFirst)).catch(error => {
+                    readCloudDocument(docSnap).then(data => {
+                        if (currentSequence !== snapshotSequence) return; // تجاهل أي قراءة أقدم وصلت متأخرة.
+                        applyAuthoritativeServerData(data, isFirst);
+                    }).catch(error => {
+                        if (currentSequence !== snapshotSequence) return;
                         console.error('Firestore chunk read failed:', error);
                         showCloudStatus(`تعذر تجميع أجزاء البيانات السحابية (${error.code || error.message})`, 'error');
                     });
@@ -1074,6 +1149,7 @@
                         committedData = {
                             __chunked: true,
                             schemaVersion: 2,
+                            syncRevision: Number(parent.syncRevision || 0) + 1,
                             chunkCounts,
                             lastUpdatedBy: window.currentUser || 'النظام',
                             updatedAt: new Date().toISOString()
@@ -1194,6 +1270,7 @@
             pendingMeals: [],
             pendingItems: [],
             cancelledMeals: [],
+            hiddenMeals: [],
             auditLogs: []
         };
 
@@ -1312,6 +1389,9 @@
         window.onUnitChanged = onUnitChanged;
         window.editMealNameDirect = editMealNameDirect;
         window.requestCancelMeal = requestCancelMeal;
+        window.hideMealTemporarily = hideMealTemporarily;
+        window.restoreHiddenMeal = restoreHiddenMeal;
+        window.permanentlyCancelHiddenMeal = permanentlyCancelHiddenMeal;
         window.approvePendingMeal = approvePendingMeal;
         window.rejectPendingMeal = rejectPendingMeal;
         window.restoreCancelledMeal = restoreCancelledMeal;
@@ -1321,6 +1401,7 @@
         window.addUnitPriceRow = addUnitPriceRow;
         window.updateUnitPriceEmptyState = updateUnitPriceEmptyState;
         window.saveItemPriceChange = saveItemPriceChange;
+        window.deletePriceListItem = deletePriceListItem;
         window.exportReportPDF = exportReportPDF;
         window.exportReportExcel = exportReportExcel;
         window.importExcelFile = importExcelFile;
@@ -1333,7 +1414,9 @@
         window.renderRecipeCards = renderRecipeCards;
         window.renderPricelistTable = renderPricelistTable;
         window.changePage = changePage;
+        window.jumpToRecipePage = jumpToRecipePage;
         window.onRecipeSearchInput = onRecipeSearchInput;
+        window.onRecipeSearchModeChange = onRecipeSearchModeChange;
 
         async function loadDatabase() {
             const localData = localStorage.getItem(STORAGE_KEY);
@@ -1378,6 +1461,7 @@
                     pendingMeals: parsed.pendingMeals || [],
                     pendingItems: parsed.pendingItems || [],
                     cancelledMeals: parsed.cancelledMeals || [],
+                    hiddenMeals: parsed.hiddenMeals || [],
                     auditLogs: parsed.auditLogs || []
                 };
             }
@@ -1387,11 +1471,21 @@
         let cloudSaveTimer = null;
         function saveDatabase() {
             window.dbRevision = Number(window.dbRevision || 0) + 1;
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(window.db));
-            localStorage.setItem(CLOUD_DIRTY_STORAGE_KEY, '1');
             window.dbHadUnsyncedChanges = true;
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(window.db));
+                localStorage.setItem(CLOUD_DIRTY_STORAGE_KEY, '1');
+            } catch (storageError) {
+                // امتلاء مساحة المتصفح لا يجب أن يمنع إرسال التعديل إلى Firestore.
+                console.error('تعذر حفظ النسخة المحلية؛ ستستمر محاولة الحفظ السحابي:', storageError);
+                const status = document.getElementById('cloudSyncStatus');
+                if (status) {
+                    status.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-amber-300"></i><span>تعذر حفظ النسخة المحلية في هذا المتصفح؛ جارٍ محاولة الحفظ السحابي</span>';
+                    status.className = 'bg-amber-900/90 border-amber-700 text-white text-[11px] font-bold px-4 py-1.5 text-center flex items-center justify-center gap-2 border-b';
+                }
+            }
             updateBadges();
-            // تجميع عمليات الحفظ المتتالية (مثل حفظ الحركة ثم حفظ الوجبة) في دفعة واحدة.
+            // تجميع عمليات الحفظ المتتالية في دفعة واحدة، ثم مزامنة أحدث نسخة من الذاكرة.
             if (typeof window.syncToFirebase === 'function') {
                 clearTimeout(cloudSaveTimer);
                 cloudSaveTimer = setTimeout(() => {
@@ -1407,6 +1501,7 @@
             renderPendingMeals();
             renderPendingItems();
             renderCancelledMeals();
+            renderHiddenMeals();
             renderAuditLogs();
             updateBadges();
         }
@@ -1416,6 +1511,8 @@
             const pBadge = document.getElementById('pendingBadge');
             const piBadge = document.getElementById('pendingItemsBadge');
             const cBadge = document.getElementById('cancelledBadge');
+            const hiddenBadge = document.getElementById('hiddenMealsBadge');
+            if (hiddenBadge) hiddenBadge.innerText = window.db.hiddenMeals ? window.db.hiddenMeals.length : 0;
             if (pBadge) pBadge.innerText = window.db.pendingMeals ? window.db.pendingMeals.length : 0;
             const bottomPending = document.getElementById('bottomPendingBadge');
             if (bottomPending) bottomPending.innerText = window.db.pendingMeals ? window.db.pendingMeals.length : 0;
@@ -1430,6 +1527,7 @@
                 pendingMeals: [],
                 pendingItems: [],
                 cancelledMeals: [],
+                hiddenMeals: [],
                 auditLogs: []
             };
             window.dbLoadedSnapshot = JSON.parse(JSON.stringify(window.db));
@@ -1594,6 +1692,7 @@
             if (tabId === 'pending') renderPendingMeals();
             if (tabId === 'pendingItems') renderPendingItems();
             if (tabId === 'cancelled') renderCancelledMeals();
+            if (tabId === 'hiddenMeals') renderHiddenMeals();
             if (tabId === 'duplicates' && currentUser === 'Yasser') scanDuplicateMeals();
 
             const sidebar = document.getElementById('mainSidebar');
@@ -1612,8 +1711,34 @@
         }
 
         function formatPrice(val, decimals = 3) {
-            if (val === null || val === undefined || isNaN(val) || val === 0) return '-';
-            return parseFloat(val).toFixed(decimals);
+            if (val === null || val === undefined || val === '' || !Number.isFinite(Number(val))) return '-';
+            // السعر صفر قيمة صحيحة وليست قيمة مفقودة؛ اعرضه صراحةً حتى لا يبدو كأنه سطر غير مسعّر.
+            return Number(val).toFixed(decimals);
+        }
+
+        function toSafeCostNumber(value) {
+            if (value === null || value === undefined || value === '') return 0;
+            const parsed = Number(String(value).replace(/,/g, '').trim());
+            return Number.isFinite(parsed) ? parsed : 0;
+        }
+
+        // يجمع جميع المكونات دون استخدام شرط truthy على السعر؛ فالسعر 0 لا يوقف الحلقة
+        // ولا يمنع احتساب المكونات التي تليه أو تسبقه.
+        function calculateMealCosts(meal) {
+            const totals = { mainCost: 0, outExtra: 0, inExtra: 0 };
+            const ingredients = Array.isArray(meal?.ingredients) ? meal.ingredients : [];
+            for (const ingredient of ingredients) {
+                const quantity = toSafeCostNumber(ingredient?.qty);
+                const unitPrice = toSafeCostNumber(ingredient?.price);
+                const lineCost = quantity * unitPrice;
+                const location = String(ingredient?.location || 'ALL').toUpperCase();
+                if (location === 'OUT') totals.outExtra += lineCost;
+                else if (location === 'IN') totals.inExtra += lineCost;
+                else totals.mainCost += lineCost;
+            }
+            totals.totalOutCost = totals.mainCost + totals.outExtra;
+            totals.totalInCost = totals.mainCost + totals.inExtra;
+            return totals;
         }
 
         function getMealSortTimestamp(meal) {
@@ -1643,6 +1768,27 @@
             renderRecipeCards();
         }
 
+        function onRecipeSearchModeChange() {
+            const mode = document.getElementById('recipeSearchMode')?.value || 'name';
+            const input = document.getElementById('recipeSearchInput');
+            if (input) input.placeholder = mode === 'ingredients' ? 'ابحث باسم الصنف داخل مكونات الوجبات...' : 'ابحث باسم الوجبة...';
+            currentPage = 1;
+            renderRecipeCards();
+        }
+
+        function getFilteredRecipeMeals() {
+            const q = String(document.getElementById('recipeSearchInput')?.value || '').trim().toLocaleLowerCase();
+            const mode = document.getElementById('recipeSearchMode')?.value || 'name';
+            let filtered = sortMealsNewestFirst(db.meals || []);
+            if (!q) return filtered;
+            if (mode === 'ingredients') {
+                return filtered.filter(meal => (meal.ingredients || []).some(ing =>
+                    String(ing.item || '').toLocaleLowerCase().includes(q)
+                ));
+            }
+            return filtered.filter(meal => String(meal.name || '').toLocaleLowerCase().includes(q));
+        }
+
         function changePage(newPage) {
             currentPage = newPage;
             renderRecipeCards();
@@ -1652,12 +1798,7 @@
         function renderRecipeCards() {
             const container = document.getElementById('recipesContainer');
             const paginationContainer = document.getElementById('paginationControls');
-            const q = (document.getElementById('recipeSearchInput').value || '').trim().toLowerCase();
-            
-            let filtered = sortMealsNewestFirst(db.meals || []);
-            if (q) {
-                filtered = filtered.filter(m => m.name && m.name.toLowerCase().includes(q));
-            }
+            const filtered = getFilteredRecipeMeals();
 
             document.getElementById('recipesCountBadge').innerText = filtered.length;
 
@@ -1675,21 +1816,12 @@
             const paginatedMeals = filtered.slice(startIndex, startIndex + pageSize);
 
             container.innerHTML = paginatedMeals.map((meal) => {
-                let mainCost = 0;
-                let outExtra = 0;
-                let inExtra = 0;
-
-                if (meal.ingredients && Array.isArray(meal.ingredients)) {
-                    meal.ingredients.forEach(ing => {
-                        const lineTotal = (ing.qty || 0) * (ing.price || 0);
-                        if (!ing.location || ing.location === 'ALL') mainCost += lineTotal;
-                        else if (ing.location === 'OUT') outExtra += lineTotal;
-                        else if (ing.location === 'IN') inExtra += lineTotal;
-                    });
-                }
-
-                const totalOutCost = mainCost + outExtra;
-                const totalInCost = mainCost + inExtra;
+                const mealCosts = calculateMealCosts(meal);
+                const mainCost = mealCosts.mainCost;
+                const outExtra = mealCosts.outExtra;
+                const inExtra = mealCosts.inExtra;
+                const totalOutCost = mealCosts.totalOutCost;
+                const totalInCost = mealCosts.totalInCost;
                 const sp = meal.sellingPrice || 0;
 
                 const mainProfit = sp > 0 ? sp - mainCost : 0;
@@ -1743,6 +1875,7 @@
                                 `}
                                 <button onclick="openDuplicateRecipeModal(${realMealIndex})" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-2.5 py-2 rounded-lg flex items-center gap-1 shadow active:scale-95"><i class="fa-solid fa-copy"></i> تكرار</button>
                                 <button onclick="requestCancelMeal(${realMealIndex})" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-2.5 py-2 rounded-lg flex items-center gap-1 shadow active:scale-95"><i class="fa-solid fa-ban"></i> إلغاء</button>
+                                <button onclick="hideMealTemporarily(${realMealIndex})" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-2.5 py-2 rounded-lg flex items-center gap-1 shadow active:scale-95"><i class="fa-solid fa-eye-slash"></i> إخفاء مؤقت</button>
                                 <button onclick="exportSingleRecipePDF(${realMealIndex})" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-2.5 py-2 rounded-lg flex items-center gap-1 shadow active:scale-95"><i class="fa-solid fa-file-pdf"></i> PDF</button>
                             </div>
                         </div>
@@ -1879,9 +2012,7 @@
 
         function jumpToRecipePage(value) {
             const input = document.getElementById('recipePageJumpInput');
-            const q = (document.getElementById('recipeSearchInput')?.value || '').trim().toLowerCase();
-            let filtered = sortMealsNewestFirst(db.meals || []);
-            if (q) filtered = filtered.filter(m => m.name && m.name.toLowerCase().includes(q));
+            const filtered = getFilteredRecipeMeals();
             const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
             const requested = Number.parseInt(value, 10);
             if (!Number.isInteger(requested) || requested < 1 || requested > totalPages) {
@@ -2400,12 +2531,7 @@
                     return a.idx - b.idx;
                 });
             container.innerHTML = pendingToRender.map(({ meal, idx }) => {
-                let mainCost = 0;
-                if (meal.ingredients && Array.isArray(meal.ingredients)) {
-                    meal.ingredients.forEach(i => {
-                        if (!i.location || i.location === 'ALL') mainCost += (i.qty || 0) * (i.price || 0);
-                    });
-                }
+                const mainCost = calculateMealCosts(meal).mainCost;
 
                 const isUpdateRequest = meal.requestType === 'update';
                 const priorIngredients = meal.previousVersion?.ingredients || [];
@@ -2610,6 +2736,88 @@
             alert('تم ترحيل الوجبة إلى شاشة (الوجبات الملغية).');
         }
 
+        function hideMealTemporarily(index) {
+            const meal = (db.meals || [])[Number(index)];
+            if (!meal) return;
+            if (!confirm(`هل تريد إخفاء وجبة [${meal.name || 'بدون اسم'}] مؤقتاً؟ يمكنك إعادتها لاحقاً من صفحة الوجبات المخفية.`)) return;
+            const mealIndex = db.meals.findIndex(row => row === meal || (meal.id && String(row.id) === String(meal.id)));
+            if (mealIndex < 0) return;
+            const [movedMeal] = db.meals.splice(mealIndex, 1);
+            if (!Array.isArray(db.hiddenMeals)) db.hiddenMeals = [];
+            movedMeal.hiddenAt = new Date().toISOString();
+            movedMeal.hiddenBy = currentUser || 'غير محدد';
+            db.hiddenMeals.unshift(movedMeal);
+            saveDatabase();
+            addAuditLog('إخفاء مؤقت لوجبة', `تم إخفاء الوجبة [${movedMeal.name}] مؤقتاً بواسطة ${currentUser}`);
+            currentPage = 1;
+            refreshAllUI();
+            alert('تم إخفاء الوجبة مؤقتاً. يمكنك العثور عليها في صفحة «الوجبات المخفية مؤقتاً».');
+        }
+
+        function renderHiddenMeals() {
+            const container = document.getElementById('hiddenMealsContainer');
+            if (!container) return;
+            const hiddenMeals = Array.isArray(db.hiddenMeals) ? db.hiddenMeals : [];
+            if (!hiddenMeals.length) {
+                container.innerHTML = `<div class="p-8 text-center text-slate-400 bg-white rounded-2xl border border-amber-100 font-bold">لا توجد وجبات مخفية مؤقتاً</div>`;
+                return;
+            }
+            const canManage = currentUser === 'Yasser' || currentUser === 'الادارة';
+            container.innerHTML = hiddenMeals.map((meal, idx) => {
+                const hiddenDate = meal.hiddenAt ? new Date(meal.hiddenAt).toLocaleString('en-GB') : 'غير محدد';
+                return `
+                    <div class="bg-white p-4 rounded-2xl border-2 border-amber-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <h3 class="font-black text-base text-amber-900">${escapeAuditHtml(meal.name || 'وجبة بدون اسم')}</h3>
+                            <p class="text-xs text-slate-500 mt-1">أُخفيت بواسطة: <strong>${escapeAuditHtml(meal.hiddenBy || 'غير محدد')}</strong> | التاريخ: ${escapeAuditHtml(hiddenDate)}</p>
+                            <p class="text-xs text-slate-500 mt-1">عدد المكونات: ${(meal.ingredients || []).length} | سعر البيع: <strong class="font-mono">${formatPrice(meal.sellingPrice, 3)}</strong></p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+                            ${canManage ? `
+                                <button onclick="restoreHiddenMeal(${idx})" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-xl shadow active:scale-95"><i class="fa-solid fa-rotate-left"></i> استعادة للرئيسية</button>
+                                <button onclick="permanentlyCancelHiddenMeal(${idx})" class="bg-rose-800 hover:bg-rose-900 text-white text-xs font-bold px-3 py-2 rounded-xl shadow active:scale-95"><i class="fa-solid fa-trash-can"></i> إلغاء نهائي</button>
+                            ` : '<span class="text-xs font-bold text-amber-700 bg-amber-50 px-3 py-2 rounded-lg">بانتظار إجراء الإدارة</span>'}
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        function restoreHiddenMeal(index) {
+            if (currentUser !== 'Yasser' && currentUser !== 'الادارة') {
+                alert('استعادة الوجبات المخفية متاحة للإدارة وYasser فقط.');
+                return;
+            }
+            const idx = Number(index);
+            const meal = (db.hiddenMeals || [])[idx];
+            if (!meal) return;
+            db.hiddenMeals.splice(idx, 1);
+            const restored = { ...meal };
+            delete restored.hiddenAt;
+            delete restored.hiddenBy;
+            db.meals.unshift(restored);
+            saveDatabase();
+            addAuditLog('استعادة وجبة مخفية', `تمت استعادة الوجبة [${restored.name}] إلى القائمة الرئيسية بواسطة ${currentUser}`);
+            currentPage = 1;
+            refreshAllUI();
+            alert('تمت استعادة الوجبة إلى القائمة الرئيسية.');
+        }
+
+        function permanentlyCancelHiddenMeal(index) {
+            if (currentUser !== 'Yasser' && currentUser !== 'الادارة') {
+                alert('الإلغاء النهائي للوجبات المخفية متاح للإدارة وYasser فقط.');
+                return;
+            }
+            const idx = Number(index);
+            const meal = (db.hiddenMeals || [])[idx];
+            if (!meal) return;
+            if (!confirm(`تحذير: سيتم حذف وجبة [${meal.name || 'بدون اسم'}] نهائياً من قائمة الوجبات المخفية، ولن يمكن استعادتها. هل تريد المتابعة؟`)) return;
+            db.hiddenMeals.splice(idx, 1);
+            saveDatabase();
+            addAuditLog('حذف نهائي لوجبة مخفية', `تم حذف الوجبة [${meal.name}] نهائياً من قائمة المخفي بواسطة ${currentUser}`);
+            refreshAllUI();
+            alert('تم إلغاء الوجبة نهائياً.');
+        }
+
         function renderCancelledMeals() {
             const container = document.getElementById('cancelledContainer');
             if (!container) return;
@@ -2682,11 +2890,40 @@
                 <tr class="hover:bg-red-50 border-b border-slate-100">
                     <td class="p-3 font-bold text-slate-800">${escapeAuditHtml(p.item || '')}</td>
                     ${PRICE_UNITS.map(unit => `<td class="p-3 text-center font-mono font-bold">${getPrice(unit) !== undefined ? formatPrice(getPrice(unit), 5) : '--'}</td>`).join('')}
-                    <td class="p-3 text-center no-print">
+                    <td class="p-3 text-center no-print whitespace-nowrap">
                         <button onclick="openPriceEditModalByIndex(${originalIndex})" title="تعديل الصنف وأسعار وحداته" class="text-naifRed-900 hover:text-black font-bold p-2 rounded-lg hover:bg-red-100"><i class="fa-solid fa-pen"></i></button>
+                        <button onclick="deletePriceListItem(${originalIndex})" title="حذف الصنف من دليل الأسعار" class="text-rose-700 hover:text-rose-900 font-bold p-2 rounded-lg hover:bg-rose-100"><i class="fa-solid fa-trash-can"></i></button>
                     </td>
                 </tr>`;
             }).join('');
+        }
+
+        function deletePriceListItem(index) {
+            if (currentUser !== 'Yasser' && currentUser !== 'الادارة') {
+                alert('لا تمتلك صلاحية حذف الأصناف من دليل الأسعار.');
+                return;
+            }
+            const item = (db.pricelist || [])[Number(index)];
+            if (!item) {
+                alert('الصنف غير موجود حالياً. حدّث القائمة ثم حاول مرة أخرى.');
+                renderPricelistTable();
+                return;
+            }
+            const itemName = String(item.item || 'صنف بدون اسم');
+            const usedInMeals = (db.meals || []).reduce((count, meal) =>
+                count + (meal.ingredients || []).filter(ing => String(ing.item || '') === itemName).length, 0);
+            const warning = usedInMeals
+                ? `\n\nتنبيه: الصنف مستخدم في ${usedInMeals} مكون داخل الوجبات. سيتم حذفه من دليل الأسعار فقط، مع الاحتفاظ بمكوناته وأسعاره المسجلة داخل الوجبات.`
+                : '\n\nسيتم حذفه من دليل الأسعار فقط.';
+            if (!confirm(`هل تريد حذف الصنف [${itemName}] من دليل الأسعار؟${warning}`)) return;
+
+            const removed = db.pricelist.splice(Number(index), 1)[0];
+            addAuditLog('حذف صنف من دليل الأسعار', `قام ${currentUser} بحذف الصنف [${itemName}] من دليل الأسعار. عدد مرات استخدامه داخل الوجبات: ${usedInMeals}. لم يتم حذف مكونات الوجبات أو أسعارها التاريخية.`);
+            renderPricelistTable();
+            renderRecipeCards();
+            renderReportsTable();
+            refreshAllUI();
+            alert(`تم حذف الصنف [${removed.item || itemName}] من دليل الأسعار، وسيتم مزامنة الحذف مع بقية الأجهزة.`);
         }
 
         function addUnitPriceRow(unit = '', price = '') {
@@ -2865,14 +3102,7 @@
             }
 
             tbody.innerHTML = sortedMeals.map(meal => {
-                let mainCost = 0;
-                if (meal.ingredients && Array.isArray(meal.ingredients)) {
-                    meal.ingredients.forEach(ing => {
-                        if (!ing.location || ing.location === 'ALL') {
-                            mainCost += (ing.qty || 0) * (ing.price || 0);
-                        }
-                    });
-                }
+                const mainCost = calculateMealCosts(meal).mainCost;
                 const sp = meal.sellingPrice || 0;
                 const profit = sp > 0 ? sp - mainCost : 0;
                 const profitPct = sp > 0 ? (profit / sp * 100) : 0;
@@ -2936,10 +3166,7 @@
                     printWrapper.style.boxSizing = 'border-box';
                     const slicedMeals = sortedMeals.slice(pageIndex * rowsPerPage, (pageIndex + 1) * rowsPerPage);
                     const rowsHtml = slicedMeals.map(meal => {
-                        let mainCost = 0;
-                        if (Array.isArray(meal.ingredients)) meal.ingredients.forEach(ing => {
-                            if (!ing.location || ing.location === 'ALL') mainCost += (ing.qty || 0) * (ing.price || 0);
-                        });
+                        const mainCost = calculateMealCosts(meal).mainCost;
                         const sp = meal.sellingPrice || 0;
                         const profit = sp > 0 ? sp - mainCost : 0;
                         const profitStr = sp > 0 ? formatPrice(profit, 3) : '-';
@@ -2997,10 +3224,7 @@
             }
 
             let dataToExport = sortedMeals.map(m => {
-                let mainCost = 0;
-                if (m.ingredients && Array.isArray(m.ingredients)) {
-                    m.ingredients.forEach(i => { if (!i.location || i.location === 'ALL') mainCost += (i.qty || 0) * (i.price || 0); });
-                }
+                const mainCost = calculateMealCosts(m).mainCost;
                 const sp = m.sellingPrice || 0;
                 const profit = sp > 0 ? sp - mainCost : 0;
                 return {
@@ -3263,6 +3487,7 @@
                     if (imported) {
                         if (Array.isArray(imported)) {
                             db.meals = imported;
+                            db.hiddenMeals = [];
                         } else {
                             db.meals = imported.meals || [];
                             db.pricelist = imported.pricelist || [];
@@ -3270,6 +3495,7 @@
                             db.pendingMeals = imported.pendingMeals || [];
                             db.pendingItems = imported.pendingItems || [];
                             db.cancelledMeals = imported.cancelledMeals || [];
+                            db.hiddenMeals = imported.hiddenMeals || [];
                         }
                         saveDatabase();
                         
@@ -3302,18 +3528,12 @@
 
             const hidePrices = currentUser === 'مستخدم';
 
-            let mainCost = 0, outExtra = 0, inExtra = 0;
-            if (meal.ingredients && Array.isArray(meal.ingredients)) {
-                meal.ingredients.forEach(ing => {
-                    const lineTotal = (ing.qty || 0) * (ing.price || 0);
-                    if (!ing.location || ing.location === 'ALL') mainCost += lineTotal;
-                    else if (ing.location === 'OUT') outExtra += lineTotal;
-                    else if (ing.location === 'IN') inExtra += lineTotal;
-                });
-            }
-
-            const totalOutCost = mainCost + outExtra;
-            const totalInCost = mainCost + inExtra;
+            const mealCosts = calculateMealCosts(meal);
+            const mainCost = mealCosts.mainCost;
+            const outExtra = mealCosts.outExtra;
+            const inExtra = mealCosts.inExtra;
+            const totalOutCost = mealCosts.totalOutCost;
+            const totalInCost = mealCosts.totalInCost;
             const sp = meal.sellingPrice || 0;
 
             const mainProfit = sp > 0 ? sp - mainCost : 0;
