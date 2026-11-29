@@ -473,7 +473,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h2 class="text-base font-extrabold text-naifRed-900">التقارير التحليلية الشاملة لجميع الوجبات</h2>
-                            <p class="text-xs text-slate-500">مترتبة تلقائياً: الوجبات المسعرة أولاً ثم باقي الوجبات</p>
+                            <p class="text-xs text-slate-500">رتّب النتائج حسب الاسم أو سعر البيع أو التكلفة أو الربح والنسب.</p>
                         </div>
                         <div class="flex items-center gap-2 w-full sm:w-auto">
                             <button onclick="exportReportPDF()" class="flex-1 sm:flex-initial bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow">
@@ -485,12 +485,32 @@
                         </div>
                     </div>
 
-                    <div class="flex flex-col sm:flex-row items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                        <div class="flex items-center gap-2 w-full sm:w-96">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 items-end gap-2 pt-2 border-t border-slate-100">
+                        <div class="flex items-center gap-2 min-w-0">
                             <i class="fa-solid fa-magnifying-glass text-naifRed-900 text-xs"></i>
-                            <input type="text" id="reportSearchInput" onkeyup="renderReportsTable()" placeholder="ابحث عن وجبة بالتقارير بالحرف..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:ring-2 focus:ring-naifRed-900">
+                            <input type="text" id="reportSearchInput" oninput="renderReportsTable()" placeholder="ابحث عن وجبة بالتقارير..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-naifRed-900">
                         </div>
-                        <span id="reportCountBadge" class="text-xs font-bold text-slate-500">النتائج المعروضة: 0</span>
+                        <label class="block">
+                            <span class="block text-[11px] font-bold text-slate-600 mb-1">ترتيب الجدول حسب</span>
+                            <select id="reportSortBy" onchange="renderReportsTable()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-naifRed-900">
+                                <option value="sellingPrice">سعر البيع</option>
+                                <option value="name">اسم الوجبة</option>
+                                <option value="cost">التكلفة الرئيسية</option>
+                                <option value="profit">الربح المالي</option>
+                                <option value="profitPct">نسبة الربح %</option>
+                                <option value="costPct">نسبة التكلفة %</option>
+                            </select>
+                        </label>
+                        <div class="flex items-end gap-2">
+                            <label class="block flex-1">
+                                <span class="block text-[11px] font-bold text-slate-600 mb-1">اتجاه الترتيب</span>
+                                <select id="reportSortDirection" onchange="renderReportsTable()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-naifRed-900">
+                                    <option value="desc">من الأعلى إلى الأقل</option>
+                                    <option value="asc">من الأقل إلى الأعلى</option>
+                                </select>
+                            </label>
+                            <span id="reportCountBadge" class="text-xs font-bold text-slate-500 whitespace-nowrap pb-2">النتائج: 0</span>
+                        </div>
                     </div>
                 </div>
 
@@ -1718,20 +1738,71 @@
 
         function toSafeCostNumber(value) {
             if (value === null || value === undefined || value === '') return 0;
-            const parsed = Number(String(value).replace(/,/g, '').trim());
+            if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+            const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+            const persianDigits = '۰۱۲۳۴۵۶۷۸۹';
+            let normalized = String(value).trim();
+            normalized = normalized.replace(/[٠-٩]/g, digit => String(arabicDigits.indexOf(digit)))
+                                   .replace(/[۰-۹]/g, digit => String(persianDigits.indexOf(digit)))
+                                   .replace(/[٫]/g, '.')
+                                   .replace(/[٬,]/g, '')
+                                   .replace(/\s+/g, '');
+            const parsed = Number(normalized);
             return Number.isFinite(parsed) ? parsed : 0;
         }
 
-        // يجمع جميع المكونات دون استخدام شرط truthy على السعر؛ فالسعر 0 لا يوقف الحلقة
-        // ولا يمنع احتساب المكونات التي تليه أو تسبقه.
+        function normalizeItemLookupName(value) {
+            return String(value ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+        }
+
+        function getCatalogUnitPrice(itemName, unitName) {
+            const wantedItem = normalizeItemLookupName(itemName);
+            if (!wantedItem) return undefined;
+            const catalogItem = (db.pricelist || []).find(item => normalizeItemLookupName(item?.item) === wantedItem);
+            if (!catalogItem) return undefined;
+            const wantedUnit = String(unitName || '').trim();
+            const unitPrices = catalogItem.unitPrices || {};
+            const matchedUnitPrice = Object.entries(unitPrices).find(([unitKey]) => String(unitKey).trim() === wantedUnit);
+            if (matchedUnitPrice) return toSafeCostNumber(matchedUnitPrice[1]);
+            // لا نستخدم سعر الوحدة الأساسية لو كانت الوجبة مسجلة بوحدة مختلفة.
+            if (!catalogItem.unit || !wantedUnit || String(catalogItem.unit).trim() === wantedUnit) {
+                if (catalogItem.price !== undefined && catalogItem.price !== null && catalogItem.price !== '') {
+                    return toSafeCostNumber(catalogItem.price);
+                }
+            }
+            return undefined;
+        }
+
+        // يعالج السجلات القديمة التي قد تحتوي على السعر تحت اسم حقل مختلف،
+        // أو تحتوي على إجمالي السطر الصحيح بينما حقل سعر الوحدة مفقود/صفر.
+        // السعر المحفوظ الموجب له الأولوية للحفاظ على التكلفة التاريخية.
+        function resolveIngredientUnitPrice(ingredient) {
+            const qty = toSafeCostNumber(ingredient?.qty);
+            const storedCandidates = [ingredient?.price, ingredient?.unitPrice, ingredient?.unitCost, ingredient?.cost];
+            for (const candidate of storedCandidates) {
+                const value = toSafeCostNumber(candidate);
+                if (value > 0) return value;
+            }
+
+            const savedLineTotal = toSafeCostNumber(ingredient?.total ?? ingredient?.lineTotal ?? ingredient?.value);
+            if (qty > 0 && savedLineTotal > 0) return savedLineTotal / qty;
+
+            const catalogPrice = getCatalogUnitPrice(ingredient?.item, ingredient?.unit);
+            if (catalogPrice !== undefined) return catalogPrice;
+
+            // الصفر الحقيقي يبقى صفراً إذا لم توجد قيمة تاريخية أو سعر معتمد بديل.
+            return 0;
+        }
+
+        // مصدر موحد لحساب التكلفة في البطاقات والتقارير والتصدير.
         function calculateMealCosts(meal) {
             const totals = { mainCost: 0, outExtra: 0, inExtra: 0 };
             const ingredients = Array.isArray(meal?.ingredients) ? meal.ingredients : [];
             for (const ingredient of ingredients) {
                 const quantity = toSafeCostNumber(ingredient?.qty);
-                const unitPrice = toSafeCostNumber(ingredient?.price);
+                const unitPrice = resolveIngredientUnitPrice(ingredient);
                 const lineCost = quantity * unitPrice;
-                const location = String(ingredient?.location || 'ALL').toUpperCase();
+                const location = String(ingredient?.location || 'ALL').trim().toUpperCase();
                 if (location === 'OUT') totals.outExtra += lineCost;
                 else if (location === 'IN') totals.inExtra += lineCost;
                 else totals.mainCost += lineCost;
@@ -2315,7 +2386,7 @@
             const tbody = document.getElementById('modalIngredientsTableBody');
             tbody.innerHTML = '';
             (meal.ingredients || []).forEach(ing =>
-                addIngredientRowToModal(ing.item, ing.location, ing.unit, ing.qty, ing.price)
+                addIngredientRowToModal(ing.item, ing.location, ing.unit, ing.qty, resolveIngredientUnitPrice(ing))
             );
             if (!meal.ingredients?.length) addIngredientRowToModal();
             revealRecipeEditModal();
@@ -2379,15 +2450,8 @@
             const unitSelect = tr.querySelector('.ing-unit');
             const priceInput = tr.querySelector('.ing-price');
 
-            const itemObj = db.pricelist ? db.pricelist.find(p => p.item === itemName) : null;
-            if (itemObj) {
-                const unit = unitSelect.value;
-                let unitPrice = itemObj.price;
-                if (itemObj.unitPrices && itemObj.unitPrices[unit] !== undefined) {
-                    unitPrice = itemObj.unitPrices[unit];
-                }
-                if (priceInput) priceInput.value = unitPrice;
-            }
+            const unitPrice = getCatalogUnitPrice(itemName, unitSelect.value);
+            if (unitPrice !== undefined && priceInput) priceInput.value = unitPrice;
         }
 
         function onUnitChanged(unitSelectEl) {
@@ -2396,15 +2460,8 @@
             const priceInput = tr.querySelector('.ing-price');
             const itemName = itemInput.value.trim();
 
-            const itemObj = db.pricelist ? db.pricelist.find(p => p.item === itemName) : null;
-            if (itemObj) {
-                const unit = unitSelectEl.value;
-                let unitPrice = itemObj.price;
-                if (itemObj.unitPrices && itemObj.unitPrices[unit] !== undefined) {
-                    unitPrice = itemObj.unitPrices[unit];
-                }
-                if (priceInput) priceInput.value = unitPrice;
-            }
+            const unitPrice = getCatalogUnitPrice(itemName, unitSelectEl.value);
+            if (unitPrice !== undefined && priceInput) priceInput.value = unitPrice;
         }
 
         function mealNameExists(name, excludeId = null) {
@@ -2444,7 +2501,8 @@
                 const unit = tr.querySelector('.ing-unit').value.trim();
                 const qty = parseFloat(tr.querySelector('.ing-qty').value) || 0;
                 const priceEl = tr.querySelector('.ing-price');
-                const price = priceEl ? (parseFloat(priceEl.value) || 0) : 0;
+                const enteredPrice = priceEl ? toSafeCostNumber(priceEl.value) : 0;
+                const price = enteredPrice > 0 ? enteredPrice : resolveIngredientUnitPrice({ item, unit, qty, price: enteredPrice });
                 if (!item) return;
                 newIngredients.push({ item, location, unit, qty, price, total: qty * price });
                 const existsInPriceList = (db.pricelist || []).some(p => p.item === item);
@@ -2909,21 +2967,40 @@
                 renderPricelistTable();
                 return;
             }
-            const itemName = String(item.item || 'صنف بدون اسم');
-            const usedInMeals = (db.meals || []).reduce((count, meal) =>
-                count + (meal.ingredients || []).filter(ing => String(ing.item || '') === itemName).length, 0);
-            const warning = usedInMeals
-                ? `\n\nتنبيه: الصنف مستخدم في ${usedInMeals} مكون داخل الوجبات. سيتم حذفه من دليل الأسعار فقط، مع الاحتفاظ بمكوناته وأسعاره المسجلة داخل الوجبات.`
-                : '\n\nسيتم حذفه من دليل الأسعار فقط.';
-            if (!confirm(`هل تريد حذف الصنف [${itemName}] من دليل الأسعار؟${warning}`)) return;
+
+            const itemName = String(item.item || '').trim();
+            const normalizedName = normalizeItemLookupName(itemName);
+            const mealCollections = [
+                { label: 'الوجبات المعتمدة', rows: db.meals || [] },
+                { label: 'الوجبات المخفية مؤقتاً', rows: db.hiddenMeals || [] },
+                { label: 'الوجبات الملغية', rows: db.cancelledMeals || [] },
+                { label: 'الوجبات قيد الاعتماد', rows: db.pendingMeals || [] }
+            ];
+            const usages = [];
+            mealCollections.forEach(collection => {
+                (collection.rows || []).forEach(meal => {
+                    const ingredientCount = (meal.ingredients || []).filter(ingredient =>
+                        normalizeItemLookupName(ingredient?.item) === normalizedName
+                    ).length;
+                    if (ingredientCount) usages.push({ name: meal.name || 'وجبة بدون اسم', label: collection.label, count: ingredientCount });
+                });
+            });
+
+            if (usages.length) {
+                const usageCount = usages.reduce((sum, usage) => sum + usage.count, 0);
+                const details = usages.slice(0, 8).map(usage => `• ${usage.name} (${usage.label})`).join('\n');
+                const more = usages.length > 8 ? `\nو${usages.length - 8} وجبات أخرى.` : '';
+                alert(`لا يمكن حذف الصنف [${itemName}] من دليل الأسعار.\n\nهذا الصنف مستخدم في ${usageCount} موضع داخل ${usages.length} وجبة/طلب.\n${details}${more}\n\nيجب إزالة الصنف من جميع الوجبات أولاً قبل السماح بحذفه.`);
+                return;
+            }
+
+            if (!confirm(`هل تريد حذف الصنف [${itemName}] من دليل الأسعار؟\n\nتم التأكد من عدم استخدامه في أي وجبة معتمدة أو مخفية أو ملغية أو قيد الاعتماد.`)) return;
 
             const removed = db.pricelist.splice(Number(index), 1)[0];
-            addAuditLog('حذف صنف من دليل الأسعار', `قام ${currentUser} بحذف الصنف [${itemName}] من دليل الأسعار. عدد مرات استخدامه داخل الوجبات: ${usedInMeals}. لم يتم حذف مكونات الوجبات أو أسعارها التاريخية.`);
-            renderPricelistTable();
-            renderRecipeCards();
-            renderReportsTable();
+            addAuditLog('حذف صنف من دليل الأسعار', `قام ${currentUser} بحذف الصنف [${itemName}] من دليل الأسعار بعد التحقق من عدم استخدامه في أي وجبة.`);
+            saveDatabase();
             refreshAllUI();
-            alert(`تم حذف الصنف [${removed.item || itemName}] من دليل الأسعار، وسيتم مزامنة الحذف مع بقية الأجهزة.`);
+            alert(`تم حذف الصنف [${removed.item || itemName}] من دليل الأسعار ومزامنة التغيير.`);
         }
 
         function addUnitPriceRow(unit = '', price = '') {
@@ -3072,53 +3149,74 @@
             alert(oldItem ? 'تم حفظ تعديلات الصنف وأسعار وحداته.' : 'تمت إضافة الصنف الجديد إلى دليل الأصناف.');
         }
 
+        function getReportRows() {
+            const q = (document.getElementById('reportSearchInput')?.value || '').trim().toLocaleLowerCase();
+            const sortBy = document.getElementById('reportSortBy')?.value || 'sellingPrice';
+            const direction = document.getElementById('reportSortDirection')?.value || 'desc';
+            const rows = (db.meals || []).filter(meal => !q || String(meal.name || '').toLocaleLowerCase().includes(q)).map(meal => {
+                const cost = calculateMealCosts(meal).mainCost;
+                const sellingPrice = toSafeCostNumber(meal.sellingPrice);
+                const profit = sellingPrice > 0 ? sellingPrice - cost : 0;
+                return {
+                    meal,
+                    name: String(meal.name || ''),
+                    sellingPrice,
+                    cost,
+                    profit,
+                    profitPct: sellingPrice > 0 ? (profit / sellingPrice * 100) : 0,
+                    costPct: sellingPrice > 0 ? (cost / sellingPrice * 100) : 0
+                };
+            });
+            const multiplier = direction === 'asc' ? 1 : -1;
+            rows.sort((a, b) => {
+                if (sortBy === 'name') return multiplier * a.name.localeCompare(b.name, 'ar');
+                const av = Number(a[sortBy] || 0);
+                const bv = Number(b[sortBy] || 0);
+                if (av !== bv) return multiplier * (av - bv);
+                return a.name.localeCompare(b.name, 'ar');
+            });
+            return rows;
+        }
+
+        function getReportSortDescription() {
+            const sortBy = document.getElementById('reportSortBy')?.value || 'sellingPrice';
+            const direction = document.getElementById('reportSortDirection')?.value || 'desc';
+            const labels = {
+                name: 'اسم الوجبة', sellingPrice: 'سعر البيع', cost: 'التكلفة الرئيسية',
+                profit: 'الربح المالي', profitPct: 'نسبة الربح', costPct: 'نسبة التكلفة'
+            };
+            return `${labels[sortBy] || labels.sellingPrice} - ${direction === 'asc' ? 'تصاعدي' : 'تنازلي'}`;
+        }
+
         function renderReportsTable() {
             const tbody = document.getElementById('reportsTableBody');
-            const q = (document.getElementById('reportSearchInput')?.value || '').trim().toLowerCase();
-
-            document.getElementById('reportDateBadge').innerText = 'التاريخ: ' + new Date().toLocaleDateString('en-GB');
+            if (!tbody) return;
+            const reportRows = getReportRows();
+            const dateBadge = document.getElementById('reportDateBadge');
+            if (dateBadge) dateBadge.innerText = 'التاريخ: ' + new Date().toLocaleDateString('en-GB');
 
             if (!db.meals || db.meals.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400 font-bold">لا توجد بيانات للتقرير</td></tr>`;
-                document.getElementById('reportCountBadge').innerText = 'النتائج المعروضة: 0';
+                document.getElementById('reportCountBadge').innerText = 'النتائج: 0';
                 return;
             }
 
-            let sortedMeals = [...db.meals].sort((a, b) => {
-                const aP = (a.sellingPrice || 0) > 0 ? 1 : 0;
-                const bP = (b.sellingPrice || 0) > 0 ? 1 : 0;
-                return bP - aP;
-            });
-
-            if (q) {
-                sortedMeals = sortedMeals.filter(m => m.name && m.name.toLowerCase().includes(q));
-            }
-
-            document.getElementById('reportCountBadge').innerText = `النتائج المعروضة: ${sortedMeals.length}`;
-
-            if (sortedMeals.length === 0) {
+            document.getElementById('reportCountBadge').innerText = `النتائج: ${reportRows.length}`;
+            if (!reportRows.length) {
                 tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400 font-bold">لا توجد وجبات تطابق البحث في التقارير</td></tr>`;
                 return;
             }
 
-            tbody.innerHTML = sortedMeals.map(meal => {
-                const mainCost = calculateMealCosts(meal).mainCost;
-                const sp = meal.sellingPrice || 0;
-                const profit = sp > 0 ? sp - mainCost : 0;
-                const profitPct = sp > 0 ? (profit / sp * 100) : 0;
-                const costPct = sp > 0 ? (mainCost / sp * 100) : 0;
-
-                return `
-                    <tr class="hover:bg-slate-50 border-b">
-                        <td class="p-3 font-bold text-slate-800">${meal.name || ''}</td>
-                        <td class="p-3 text-center font-mono font-bold text-emerald-700">${formatPrice(sp, 3)}</td>
-                        <td class="p-3 text-center font-mono font-bold text-rose-700">${formatPrice(mainCost, 3)}</td>
-                        <td class="p-3 text-center font-mono font-bold text-amber-600">${sp > 0 ? formatPrice(profit, 3) : '-'}</td>
-                        <td class="p-3 text-center font-mono font-bold text-emerald-600">${sp > 0 ? profitPct.toFixed(2) + '%' : '-'}</td>
-                        <td class="p-3 text-center font-mono font-bold text-rose-600">${sp > 0 ? costPct.toFixed(2) + '%' : '-'}</td>
-                    </tr>
-                `;
-            }).join('');
+            tbody.innerHTML = reportRows.map(row => `
+                <tr class="hover:bg-slate-50 border-b">
+                    <td class="p-3 font-bold text-slate-800">${escapeAuditHtml(row.name)}</td>
+                    <td class="p-3 text-center font-mono font-bold text-emerald-700">${formatPrice(row.sellingPrice, 3)}</td>
+                    <td class="p-3 text-center font-mono font-bold text-rose-700">${formatPrice(row.cost, 3)}</td>
+                    <td class="p-3 text-center font-mono font-bold text-amber-600">${row.sellingPrice > 0 ? formatPrice(row.profit, 3) : '-'}</td>
+                    <td class="p-3 text-center font-mono font-bold text-emerald-600">${row.sellingPrice > 0 ? row.profitPct.toFixed(2) + '%' : '-'}</td>
+                    <td class="p-3 text-center font-mono font-bold text-rose-600">${row.sellingPrice > 0 ? row.costPct.toFixed(2) + '%' : '-'}</td>
+                </tr>
+            `).join('');
         }
 
         let reportPdfExportInProgress = false;
@@ -3141,12 +3239,8 @@
                 const pdf = new jsPDF('p', 'pt', 'a4');
                 const rowsPerPage = 26;
                 const q = (document.getElementById('reportSearchInput')?.value || '').trim().toLowerCase();
-                let sortedMeals = [...(db.meals || [])].sort((a, b) => {
-                    const aP = (a.sellingPrice || 0) > 0 ? 1 : 0;
-                    const bP = (b.sellingPrice || 0) > 0 ? 1 : 0;
-                    return bP - aP;
-                });
-                if (q) sortedMeals = sortedMeals.filter(m => m.name && m.name.toLowerCase().includes(q));
+                const reportRows = getReportRows();
+                const sortedMeals = reportRows.map(row => row.meal);
                 const totalPages = Math.ceil(sortedMeals.length / rowsPerPage) || 1;
 
                 // انتظر الخطوط مرة واحدة قبل إنشاء صفحات التقرير لتجنب إعادة التخطيط أثناء التصوير.
@@ -3178,7 +3272,7 @@
                         <div style="text-align:center; border-bottom:3px solid #a91f16; padding-bottom:8px; margin-bottom:10px;">
                             <img src="https://i.postimg.cc/NM2zJWZD/NAIF-LOGO.jpg" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid #a91f16;display:inline-block;">
                             <h2 style="color:#a91f16; font-weight:900; margin:2px 0 1px 0; font-size:14px;">شركة نايف للأغذية</h2>
-                            <p style="font-size:10px; color:#555; margin:0;">تقرير ربحية وتكاليف الوجبات الشامل ${q ? `(نتيجة بحث: ${escapeAuditHtml(q)})` : ''} - صفحة ${pageIndex + 1} من ${totalPages}</p>
+                            <p style="font-size:10px; color:#555; margin:0;">تقرير ربحية وتكاليف الوجبات الشامل ${q ? `(نتيجة بحث: ${escapeAuditHtml(q)})` : ''} - الترتيب: ${escapeAuditHtml(getReportSortDescription())} - صفحة ${pageIndex + 1} من ${totalPages}</p>
                         </div>
                         <table style="width:100%; border-collapse:collapse; text-align:right;"><thead><tr style="background:#c9e7f3; color:#173f56; font-size:10px;"><th style="padding:6px;">اسم الوجبة</th><th style="padding:6px; text-align:center;">سعر البيع</th><th style="padding:6px; text-align:center;">التكلفة الرئيسية</th><th style="padding:6px; text-align:center;">الربح المالي</th><th style="padding:6px; text-align:center;">نسبة الربح %</th><th style="padding:6px; text-align:center;">نسبة التكلفة %</th></tr></thead><tbody>${rowsHtml}</tbody></table>
                         <div style="margin-top:12px; padding-top:6px; border-top:2px solid #a91f16; display:flex; justify-content:space-between; font-size:8px; color:#a91f16; font-weight:bold;"><div>تاريخ التصدير: ${new Date().toLocaleDateString('en-GB')}</div><div>Yasser Elkhateeb - 67011143</div></div>`;
@@ -3211,30 +3305,15 @@
 
         function exportReportExcel() {
             if (!db.meals) return;
-            const q = (document.getElementById('reportSearchInput')?.value || '').trim().toLowerCase();
-
-            let sortedMeals = [...db.meals].sort((a, b) => {
-                const aP = (a.sellingPrice || 0) > 0 ? 1 : 0;
-                const bP = (b.sellingPrice || 0) > 0 ? 1 : 0;
-                return bP - aP;
-            });
-
-            if (q) {
-                sortedMeals = sortedMeals.filter(m => m.name && m.name.toLowerCase().includes(q));
-            }
-
-            let dataToExport = sortedMeals.map(m => {
-                const mainCost = calculateMealCosts(m).mainCost;
-                const sp = m.sellingPrice || 0;
-                const profit = sp > 0 ? sp - mainCost : 0;
-                return {
-                    "اسم الوجبة": m.name || '',
-                    "سعر البيع": sp > 0 ? sp : "-",
-                    "التكلفة الرئيسية": parseFloat(mainCost.toFixed(3)),
-                    "الربح المالي": sp > 0 ? parseFloat(profit.toFixed(3)) : "-",
-                    "نسبة الربح %": sp > 0 ? parseFloat((profit / sp * 100).toFixed(2)) + '%' : "-"
-                };
-            });
+            const reportRows = getReportRows();
+            const dataToExport = reportRows.map(row => ({
+                "اسم الوجبة": row.name,
+                "سعر البيع": row.sellingPrice,
+                "التكلفة الرئيسية": Number(row.cost.toFixed(3)),
+                "الربح المالي": row.sellingPrice > 0 ? Number(row.profit.toFixed(3)) : "-",
+                "نسبة الربح %": row.sellingPrice > 0 ? row.profitPct.toFixed(2) + '%' : "-",
+                "نسبة التكلفة %": row.sellingPrice > 0 ? row.costPct.toFixed(2) + '%' : "-"
+            }));
 
             const worksheet = XLSX.utils.json_to_sheet(dataToExport);
             const workbook = XLSX.utils.book_new();
